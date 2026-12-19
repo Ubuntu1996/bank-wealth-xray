@@ -1,83 +1,82 @@
 ---
 name: bank-wealth-xray
-description: Penetrate and diagnose China bank wealth management products (银行理财穿透体检) from a Z-prefixed registration code, chinawealth.com.cn disclosure URL, or periodic report PDFs. Use when the user asks to analyze, penetrate, check underlying assets, screen non-standard debt (非标), estimate LGFV/chengtou bond (城投债) exposure, evaluate nesting/leverage, or review net-value drawdowns of a bank wealth management product.
+description: 针对中国银行理财产品执行标准化 5 步穿透体检。当用户提供 Z 开头理财登记编码、中国理财网信息披露平台（xinxipilu.chinawealth.com.cn）链接、理财季报/半年报/年报 PDF，或要求分析、穿透某只银行理财的底层资产、排查非标、估算城投债与 PPN 敞口、检查套娃嵌套与杠杆、复盘净值回撤时触发。
 ---
 
-# Bank Wealth X-Ray (银行理财穿透体检)
+# 银行理财穿透体检（bank-wealth-xray）
 
-Run a standardized 5-step penetration check on any China bank wealth management product (银行理财) and produce a concise, evidence-grounded **one-page diagnostic card** (一页纸理财体检卡).
+对任意一只中国银行理财产品执行标准化 **5 步穿透体检**，输出一份精炼、基于公开披露证据的**一页纸理财体检卡**。
 
-## Step 1: Collect Official Data
+## 第 1 步：采集官方公开资料
 
-1. **If given a `Z`-prefixed registration code or a `chinawealth.com.cn` URL**:
-   Run the bundled fetcher script (relative to this skill directory):
+1. **用户提供了 `Z` 开头登记编码或 `chinawealth.com.cn` 链接**：
+   运行本 skill 内置的抓取脚本（路径相对本 skill 目录）：
    ```bash
-   node scripts/fetch_wealth_data.mjs "<Z-code-or-URL>"
+   node scripts/fetch_wealth_data.mjs "<Z编码或URL>"
    ```
-   This script automatically captures the official `getProductDetail` payload, computes daily net-value drawdowns and recent period returns, downloads the **latest quarterly report** and **latest semi-annual/annual report** PDFs, and converts them to `.txt` via `pdftotext -layout`.
+   脚本会自动抓取中国理财网官方 `getProductDetail` 接口，计算日度净值收益与年内最大回撤，下载**最新一期季报**与**最近一期半年报/年报** PDF，并调用 `pdftotext -layout` 自动提取纯文本。
 
-2. **If the user only gives a product name (no Z-code)**:
-   Ask the user for the `Z`-prefixed registration code from the product manual in their banking app (or the `xinxipilu.chinawealth.com.cn` URL).
+2. **用户只提供了产品名称（未给 Z 码）**：
+   请用户从银行 App 的产品说明书中提供 `Z` 开头登记编码（或 `xinxipilu.chinawealth.com.cn` 详情页链接）。
 
-3. **If the user provides local PDF report(s) directly**:
-   Convert them with `pdftotext -layout <file.pdf> <file.txt>` and inspect them with the `read` tool.
+3. **用户直接提供了本地 PDF 报告**：
+   使用 `pdftotext -layout <file.pdf> <file.txt>` 转为纯文本后，用 `read` 工具阅读。
 
-## Step 2: Inspect Hard Indicators
+## 第 2 步：核查三项硬指标
 
-Read `summary.json` and the opening sections (product basics / performance) of both the latest quarterly report and the previous semi-annual/annual report:
-- **AUM & redemption trend**: Compare latest net asset value (资产净值) vs. the previous period. Flag a single-quarter AUM drop > 20–30% as notable redemption pressure.
-- **Post-penetration leverage & duration**: Check `穿透后杠杆率` (regulatory cap for open-end public wealth products is 140%; conservative R2 products typically sit at 100–120%) and stated duration (`久期`) in the manager's strategy commentary.
-- **Yield vs. risk**: Record YTD return / annualized yield, 3-month return, and YTD max drawdown (`netValueStats.ytdMaxDrawdown`). Compare against money market funds / CDs.
+阅读 `summary.json` 以及最新季报、上一期半年报/年报开篇（基本信息与收益表现）：
+- **规模与赎回变动**：对比两期资产净值，单季缩水超过 **20%～30%** 需明确提示大额赎回压力。
+- **穿透后杠杆率与久期**：核查`穿透后杠杆率`（公募开放式理财监管上限 140%，稳健 R2 通常在 100%～120%）及管理人策略说明中的`久期`。
+- **收益性价比**：记录今年以来、近 3 个月年化收益及年内最大回撤（`netValueStats.ytdMaxDrawdown`），与货币基金/大额存单对比风险收益比。
 
-## Step 3: Screen Non-Standard Debt (非标排雷)
+## 第 3 步：直奔非标明细排雷
 
-Do **not** rely on fixed chapter numbers (different wealth management subsidiaries and report versions use different numbering). Search the extracted `.txt` reports by keyword:
-- Search **`非标准化债权`** (the mandatory non-standard debt disclosure table).
-  - If `"无"` → **Zero non-standard debt (0%)**. Clarify clearly that any trust plans (`信托计划`) shown in pre-penetration top holdings are **channel trusts investing in standardized bonds**, not non-standard trust loans.
-  - If items exist → List the **borrowers (融资人), remaining maturity, structure, and risk status**, flagging distressed property developers or weak-region LGFVs (尾部城投).
+**切勿写死章节编号**（不同理财子公司与不同报告版本的编号不一致），直接在提取出的季报与半年报 `.txt` 中按关键词检索：
+- 搜索 **`非标准化债权`**（对应法定必披露的非标债权资产表）：
+  - 若为 **“无”** → **零非标（0%）**。务必向用户说明：穿透前持仓中看到的`信托计划`属于投资标准化债券的**通道型信托**，而非非标信托贷款。
+  - 若有持仓明细 → 逐项列出**融资人、剩余期限、交易结构与风险状况**，重点标出高危房企及弱区域尾部城投。
 
-## Step 4: Three-Table Cross-Check (资产持仓与关联交易)
+## 第 4 步：三表联查拆底牌
 
-Locate these three mandatory tables by semantic heading / keywords across **both the latest quarterly report AND the latest semi-annual/annual report**:
+按语义标题与关键词，同时检查**最新季报**与**最近一期半年报/年报**中的三张法定核心表：
 
-1. **Asset allocation table (`穿透前` vs. `穿透后`)**:
-   - **Nesting / layering ratio (`套娃率`)**: Sum pre-penetration `资产管理产品` / `委托投资` + `公募基金`.
-   - **Safety cushion (`高流动性安全垫`)**: Sum post-penetration `现金及银行存款` + `同业存单` + `拆放同业及债券买入返售`.
-   - Record post-penetration `债券`, `公募基金`, `境外资产`, `权益/转债`, and `衍生品` proportions.
-2. **Top-10 holdings (`前十项资产`, prefer `穿透后`)**:
-   - Identify direct bonds (treasuries/policy bank bonds vs. corporate/LGFV bonds).
-   - Identify public bond funds (`公募基金`) by style (e.g., short-term bond, high-grade corporate bond ETF, credit bond) and note whether secondary penetration is warranted if large.
-3. **Related-party holdings & underwriting tables (search `关联方`, `承销`, `资产管理产品`)**:
-   - **Critical**: Semi-annual / annual reports often disclose **period-end holdings** of securities underwritten by parent-bank/broker affiliates (whereas quarterly reports may only list newly purchased securities during the quarter). Always check **both**.
-   - Count and categorize visible **LGFV/chengtou bonds (城投债)**, **PPN** (private placement notes — lower secondary liquidity), **bank tier-2 / perpetual bonds (二永债)**, and **regional quality** (strong provinces like Jiangsu/Zhejiang/Shanghai/Guangdong/Fujian vs. weak/high-risk provinces).
-   - Note heavy reliance on same-group affiliate channels (parent bank's trust/futures/asset-management arms → multi-layer fee drag).
+1. **资产配置/持仓分类表（`穿透前` vs `穿透后`）**：
+   - **套娃/嵌套率**：穿透前 `资产管理产品` / `委托投资` + `公募基金` 合计占比。
+   - **高流动性安全垫**：穿透后 `现金及银行存款` + `同业存单` + `拆放同业及债券买入返售` 合计占比。
+   - 记录穿透后 `债券`、`公募基金`、`境外资产`、`权益/转债`、`衍生品` 的真实占比。
+2. **前十项资产持仓表（优先看`穿透后`）**：
+   - 区分直投单券性质（国债/国开债 vs 城投债/产业债）。
+   - 识别持仓中的`公募基金`风格（短债、中高等级公司债 ETF、信用债基等），占比偏高时注明可进一步二次穿透。
+3. **关联方发行/承销证券与资管产品明细表（搜 `关联方`、`承销`、`资产管理产品`）**：
+   - **关键要点**：**半年报/年报**通常会披露报告期末仍持有的关联方承销证券明细，而季报往往仅披露当季承销期内新买证券，**两者必须同时核查**。
+   - 统计并分类露面的**城投债**、**PPN**（非公开定向债，二级市场流动性偏弱）、**银行二永债**，评估**区域成色**（江浙沪粤闽等经济强省 vs 高风险弱区域）。
+   - 检查是否重度依赖母行自家关联通道（关联信托/资管/期货计划），提示多层费用拖累。
 
-## Step 5: Verify with Recent Daily Net Values
+## 第 5 步：用最新日度净值曲线交叉验真
 
-Quarterly reports lag by 1–3 months. Cross-check `netValueStats.recent30Days` and `changes`:
-- Classify recent behavior during bond-market stress/divergence:
-  - **明显反弹型** (clear rebound): likely heavy in rate bonds / thick cash cushion.
-  - **微涨慢修型** (slight rise / sluggish recovery): cash & treasuries cushion downside, while credit bonds / tier-2 & perp bonds / leverage drag recovery.
-  - **持续阴跌型** (persistent decline): heavy credit/LGFV exposure, longer duration, or ongoing redemption pressure.
+季报存在 1～3 个月滞后，必须对照 `netValueStats.recent30Days` 与区间涨跌幅验证最新状态：
+- **明显反弹型**：债市波动修复期涨幅清晰，底层通常利率债占比高或安全垫较厚。
+- **微涨慢修型**：现金与利率债托住底部，但信用债/二永债/杠杆拖慢修复速度。
+- **持续阴跌型**：大概率重仓弱信用债/城投债、久期偏长或仍面临持续赎回压力。
 
-## Standard Output Format (一页纸理财体检卡)
+## 标准输出模板（一页纸理财体检卡）
 
-Keep the report concise, direct, and scannable in Chinese (unless the user writes in English):
+输出保持简洁、直接、易扫读：
 
-1. **一句话总评**：Risk verdict + cost-effectiveness + practical stance (explicitly note it is not investment advice).
-2. **核心排雷体检表（6 项指标）**：
-   - 规模与赎回变动
+1. **一句话总评**：风险定性 + 性价比评价 + 实操参考倾向（注明不构成投资建议）。
+2. **6 项核心排雷指标表**：
+   - 规模与单季/半年赎回变动
    - 穿透后杠杆率与久期
    - 非标排查结果
    - 套娃/嵌套率与关联通道
    - 穿透后底层结构
-   - 信用与城投画像（实锤样本 + 区域成色 + 是否有 PPN/二永债）
+   - 信用与城投画像（实锤样本 + 区域成色 + PPN/二永债情况）
 3. **净值压力测试验真**：今年以来 & 近 3 月收益、年内最大回撤（起止日期与幅度）、近 1 月走势归类。
 4. **2～3 条核心避坑 / 槽点提示**。
 
-## Strict Analytical Guardrails
+## 严格分析红线
 
-- **Never fabricate an exact total LGFV (城投债) percentage**: Official bank wealth reports do not disclose full bond-by-bond holdings. Always distinguish **confirmed lower bound** (from top-10 + related-party underwriting tables) vs. **unobservable portion** (other underwriters + bonds inside public funds), and state regional quality instead of inventing a precise total.
-- **Distinguish channel trusts from non-standard trusts**: Only call something a non-standard risk when corroborated by the `非标准化债权` disclosure table.
-- **Never hardcode report section numbers** as universal across issuers.
-- **Always add a brief disclaimer** that the analysis is based solely on public disclosures and does not constitute investment advice.
+- **绝不编造精确的城投债总占比**：银行理财定期报告不强制公开全部逐只债券明细；必须明确区分**已露面的实锤下限**（前十大 + 关联承销表）与**未披露黑盒部分**（非关联承销直投债 + 公募债基内部持仓），重点给出区域成色与定性判断。
+- **严格区分通道型标债信托与真实非标信托**：仅当`非标准化债权`明细表有披露时，才判定存在非标违约敞口。
+- **绝不把单一理财子公司的章节编号写死为全局标准**。
+- **必须附简短免责声明**：明确说明分析基于公开披露信息，不构成投资建议。
